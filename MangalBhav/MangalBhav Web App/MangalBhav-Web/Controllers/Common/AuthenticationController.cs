@@ -358,6 +358,82 @@ namespace FaceUPAI.Controllers
 
 
         [HttpPost]
+        [Route("AppPageVisitCountIncrement")]
+        [EnableCors("AllowAll")]
+        public IActionResult AppPageVisitCountIncrement(
+    [FromQuery] string PageName,
+    [FromQuery] bool IsLoggedIn)
+        {
+            try
+            {
+                SqlParameter[] parameters = new SqlParameter[]
+                {
+            new SqlParameter("@PageName",
+                (object)PageName ?? DBNull.Value),
+
+            new SqlParameter("@IsLoggedIn",
+                IsLoggedIn)
+                };
+
+                DataAccess.ExecuteNonQuery(
+                    System.Data.CommandType.StoredProcedure,
+                    "AppPageVisitCountIncrement",
+                    parameters
+                );
+
+                return Ok(new
+                {
+                    success = true
+                });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new
+                {
+                    success = false,
+                    message = ex.Message
+                });
+            }
+        }
+
+
+
+        [HttpPost]
+        [Route("AppPageVisitCountSelect")]
+        [EnableCors("AllowAll")]
+        public IActionResult AppPageVisitCountSelect()
+        {
+            try
+            {
+                using (SqlDataReader dataReader = DataAccess.ExecuteReader(
+                    System.Data.CommandType.StoredProcedure,
+                    "AppPageVisitCountSelect",
+                    null))
+                {
+                    var dataTable = new DataTable();
+                    dataTable.Load(dataReader);
+
+                    if (dataTable.Rows.Count > 0)
+                    {
+                        var jsonResult = JsonConvert.SerializeObject(dataTable);
+                        return Ok(jsonResult);
+                    }
+                    else
+                    {
+                        return NotFound("No data found.");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, ex.Message);
+            }
+        }
+
+
+
+
+        [HttpPost]
         [Route("UserReferralHistoryReport")]
         [EnableCors("AllowAll")]
         public IActionResult UserReferralHistoryReport(
@@ -659,6 +735,41 @@ namespace FaceUPAI.Controllers
                 }
             }
         }
+
+
+
+
+        [HttpPost]
+        [Route("ReportLastLogin")]
+        [EnableCors("AllowAll")]
+        public IActionResult ReportLastLogin(
+            )
+        {
+            SqlParameter[] parameters = new SqlParameter[]
+            {
+       
+            };
+
+            using (SqlDataReader dataReader = DataAccess.ExecuteReader(System.Data.CommandType.StoredProcedure, "ReportLastLogin", parameters))
+            {
+                var dataTable = new DataTable();
+                dataTable.Load(dataReader);
+
+                if (dataTable.Rows.Count > 0)
+                {
+                    var jsonResult = JsonConvert.SerializeObject(dataTable);
+                    return Ok(jsonResult);
+                }
+                else
+                {
+                    return Ok("No data found.");
+                }
+            }
+        }
+
+
+
+
 
 
 

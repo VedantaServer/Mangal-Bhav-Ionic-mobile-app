@@ -64,7 +64,24 @@
       <p class="mfd-lightbox-hint">Tap outside to close</p>
     </div>
 
+
     <div class="mfd-donate-banner" (click)="openDonate()">
+      <div class="mfd-donate-banner-left">
+        <span class="mfd-donate-icon">🪔</span>
+        <div>
+          <div class="mfd-donate-title">Donate to this Mandir</div>
+          <div class="mfd-donate-sub">Support the sacred upkeep & seva</div>
+          <div class="mfd-donate-trust">🔒 100% reaches the mandir</div>
+        </div>
+      </div>
+
+      <button class="mfd-donate-cta" (click)="$event.stopPropagation(); openDonate()">
+        Donate Now
+        <ion-icon name="arrow-forward-outline"></ion-icon>
+      </button>
+    </div>
+    <!-- <div class="mfd-donate-banner" (click)="openDonate()">
+      
       <div class="mfd-donate-banner-left">
         <span class="mfd-donate-icon">🪔</span>
         <div>
@@ -72,7 +89,7 @@
           <div class="mfd-donate-sub">Support the sacred upkeep & seva</div>
         </div>
       </div>
-    </div>
+    </div> -->
 
     <!-- ── Community Card ─────────────────────────── -->
     <div class="mfd-community-card" *ngIf="!isMembershipLoading">
@@ -122,39 +139,39 @@
     <div class="mfd-section-label" *ngIf="events?.length">
       📅 Upcoming Events
     </div>
-    
+
     <div class="mfd-event-card" *ngFor="let ev of events">
 
       <div class="mfd-event-date">
         <div class="mfd-event-day">
           {{ formatEventDate(ev.EventDate).dd }}
         </div>
-    
+
         <div class="mfd-event-month">
           {{ formatEventDate(ev.EventDate).mon }}
         </div>
       </div>
-    
+
       <div class="mfd-event-body">
-    
+
         <div class="mfd-event-name">
           {{ ev.EventName }}
         </div>
-    
+
         <div class="mfd-event-type">
           {{ ev.EventType }}
         </div>
-    
+
         <div class="mfd-event-desc" *ngIf="ev.EventDescription">
           {{ ev.EventDescription }}
         </div>
-    
+
         <div class="mfd-event-time">
           🕐 {{ ev.EventTime }}
         </div>
-    
+
       </div>
-    
+
     </div>
 
     <div class="mfd-section-label">About</div>

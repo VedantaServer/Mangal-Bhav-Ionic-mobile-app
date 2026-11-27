@@ -927,7 +927,7 @@ export class BookPoojaComponent implements OnInit {
   preparePayload() {
     return {
       bookingID: 0,
-      tenantID: this.userDetails.TenantID,
+      tenantID: 1,
       panditServiceID: this.selectedBooking.PanditServiceID ? Number(this.selectedBooking.PanditServiceID) : 0,
       bhaktProfileID: this.userDetails.UserID,
       status: 'REQUESTED',

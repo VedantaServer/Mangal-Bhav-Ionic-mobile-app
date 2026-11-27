@@ -79,6 +79,7 @@ export class FindPanditDetailComponent implements OnInit, OnDestroy {
       liked: 'Liked',
       share: 'Share',
       viewsLabel: 'Views',
+      bookNow: 'Book Now',
       likesLabel: 'Likes',
       sharesLabel: 'Shares',
       defaultLocation: 'India',
@@ -110,6 +111,7 @@ export class FindPanditDetailComponent implements OnInit, OnDestroy {
       bookThisSeva: 'Book this Seva',
       notFound: 'Pandit not found.',
       appTitle: 'Mangal.Bhav',
+      lastLogin: 'Last Active',
       appSub: '✦Peace · Prosperity · Protection✦',
     },
     hi: {
@@ -117,6 +119,8 @@ export class FindPanditDetailComponent implements OnInit, OnDestroy {
       appTitle: 'मंगल.भाव:',
       appSub: '✦ शांति · समृद्धि · सुरक्षा ✦',
       digitalId: 'डिजिटल आईडी',
+      lastLogin: 'अंतिम सक्रियता',
+      bookNow: 'अभी बुक करें',
       connectSocial: 'पंडित जी से जुड़ें',
 
       panditProfile: '🙏 पंडित प्रोफ़ाइल',
@@ -213,7 +217,7 @@ export class FindPanditDetailComponent implements OnInit, OnDestroy {
   }
 
 
-  openDigitalID(){
+  openDigitalID() {
     this.router.navigateByUrl(`/digital-card/${this.panditUserID}`);
   }
   goBack() {

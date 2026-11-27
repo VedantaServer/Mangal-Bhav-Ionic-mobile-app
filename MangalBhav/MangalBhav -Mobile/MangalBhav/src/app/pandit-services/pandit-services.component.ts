@@ -325,7 +325,7 @@ export class PanditServicesComponent implements OnInit {
     this.userDetails = await this.storage.get("account");
 
     //   this.language = await this.storage.get("Language");
-     this.language = this.userDetails?.Languages || 'English';
+    this.language = this.userDetails?.Languages || 'English';
 
     // alert(this.language)
     // 1. Categories
@@ -567,22 +567,22 @@ export class PanditServicesComponent implements OnInit {
   }
 
   getCleanName(serviceName: string): string {
-     let cleanName = serviceName.split('/')[0].trim().replace(/\s+/g, '').replace(/&/g, '');
+    let cleanName = serviceName.split('/')[0].trim().replace(/\s+/g, '').replace(/&/g, '');
     return cleanName;
   }
 
   imgBaseUrl = 'https://app.mangalbhav.com/assets/img';
 
 
-getServiceImages(serviceName: string): string[] {
-  const cleanName = this.getCleanName(serviceName);
+  getServiceImages(serviceName: string): string[] {
+    const cleanName = this.getCleanName(serviceName);
 
-  return [
-    `${this.imgBaseUrl}/${cleanName}.png`,
-    `${this.imgBaseUrl}/${cleanName}2.jfif`,
-    `${this.imgBaseUrl}/${cleanName}3.jfif`
-  ];
-}
+    return [
+      `${this.imgBaseUrl}/${cleanName}.png`,
+      `${this.imgBaseUrl}/${cleanName}2.jfif`,
+      `${this.imgBaseUrl}/${cleanName}3.jfif`
+    ];
+  }
 
   startSlideshow(serviceName: string) {
     const key = this.getCleanName(serviceName);
@@ -902,7 +902,9 @@ getServiceImages(serviceName: string): string[] {
           error: () => {
             failed++;
             if (completed + failed === total) {
-              this.showToast(`${completed} saved, ${failed} failed ❌`);
+              //  this.showToast(`${completed} saved, ${failed} failed ❌`);
+
+              this.showToast(`Duplicate Service or contact support ❌`);
               this.closeModal();
               this.loadList();
             }

@@ -22,6 +22,7 @@ export interface ReportOption {
 })
 export class AdminReposrtsComponent implements OnInit {
 
+
   reportOptions: ReportOption[] = [
     {
       label: 'User Referral History Report',
@@ -43,8 +44,24 @@ export class AdminReposrtsComponent implements OnInit {
       value: 'BookingReport',
       apiUrl: 'BookingReport',
       filters: ['dateRange', 'name', 'phone', 'state', 'status']
+    },
+    {
+      label: 'Page Visit Report',
+      labelHi: 'पेज विजिट रिपोर्ट',
+      value: 'AppPageVisitCountSelect',
+      apiUrl: 'AppPageVisitCountSelect',
+      filters: []
+    }
+    ,
+    {
+      label: 'Last Login Report',
+      labelHi: 'पेज विजिट रिपोर्ट',
+      value: 'ReportLastLogin',
+      apiUrl: 'ReportLastLogin',
+      filters: []
     }
   ];
+
 
   selectedReport: string | null = null;
 
@@ -70,7 +87,7 @@ export class AdminReposrtsComponent implements OnInit {
   constructor(
     public apinu: ApiNU,
     public api: Api,
-    private alertCtrl: AlertController,public routerCtrl: NavController,
+    private alertCtrl: AlertController, public routerCtrl: NavController,
   ) { }
 
   ngOnInit() {
@@ -173,6 +190,23 @@ export class AdminReposrtsComponent implements OnInit {
     });
   }
 
+  formatCellValue(value: any): any {
+    if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(value)) {
+      const d = new Date(value);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleString('en-IN', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+    }
+    return value;
+  }
+
+
   refreshReport(event?: any) {
     if (this.selectedReport) {
       this.loadReport();
@@ -202,4 +236,6 @@ export class AdminReposrtsComponent implements OnInit {
     link.click();
     window.URL.revokeObjectURL(url);
   }
+
+
 }

@@ -59,19 +59,18 @@
       </div>
 
       <div class="pdp-hero__meta">
-        <h2 (click)="openDigitalID()" class="pdp-hero__name">{{ activePandit.profile?.FullName }} </h2>
-
-
+        <h2 (click)="openDigitalID()" class="pdp-hero__name">{{ activePandit.profile?.FullName }}</h2>
 
         <div class="pdp-hero__since" *ngIf="activePandit.user?.DateAdded">
           <ion-icon name="calendar-outline"></ion-icon>
           {{ t.memberSince }} {{ activePandit.user.DateAdded | date:'dd MMMM yyyy' }}
-
-
         </div>
 
+        <div class="pdp-hero__lastseen" *ngIf="activePandit.user?.LastLoginAt">
+          <ion-icon name="time-outline"></ion-icon>
+          {{ t.lastLogin }} {{ activePandit.user?.LastLoginAt | date:'dd MMM, h:mm a' }}
+        </div>
       </div>
-
 
       <div class="pdp-action-stats">
 
@@ -123,6 +122,16 @@
     </div>
 
     <div class="pdp-info-grid">
+      <!-- <div class="pdp-info-item" *ngIf="activePandit.user?.LastLoginAt">
+        <ion-icon name="time-outline"></ion-icon>
+        <div>
+          <p class="pdp-info-item__label">{{ t.LastLoginAt }}</p>
+          <p class="pdp-info-item__value">
+            {{ activePandit.user?.LastLoginAt | date:'dd MMM, h:mm a' }}
+          </p>
+        </div>
+      </div> -->
+
       <div class="pdp-info-item">
         <ion-icon name="time-outline"></ion-icon>
         <div>
@@ -134,6 +143,8 @@
           </p>
         </div>
       </div>
+
+
 
       <div class="pdp-info-item">
         <ion-icon name="person-outline"></ion-icon>
@@ -224,12 +235,27 @@
               <ion-icon name="location-outline"></ion-icon>
               {{ ps.LocationDetails?.[0]?.Name }}, {{ ps.LocationDetails?.[0]?.City }}
             </p>
-            <div class="pdp-svc-card__footer">
+            <!-- <div class="pdp-svc-card__footer">
               <span class="pdp-svc-card__price">₹ {{ ps.Price }}</span>
               <button class="pdp-svc-card__explore-btn" (click)="exploreService(ps)">
                 <ion-icon name="information-circle-outline"></ion-icon>
                 {{ t.explore }}
               </button>
+            </div> -->
+            <div class="pdp-svc-card__footer">
+              <span class="pdp-svc-card__price">₹ {{ ps.Price }}</span>
+
+              <div class="pdp-svc-card__actions">
+                <button class="pdp-svc-card__explore-btn" (click)="exploreService(ps)">
+                  <ion-icon name="information-circle-outline"></ion-icon>
+                  <!-- {{ t.explore }} -->
+                </button>
+
+                <button class="pdp-svc-card__book-btn" (click)="goToBooking(ps)">
+                  <ion-icon name="calendar-outline"></ion-icon>
+                  {{ t.bookNow }}
+                </button>
+              </div>
             </div>
           </div>
         </div>

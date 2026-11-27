@@ -27,10 +27,7 @@
 
       <ion-item lines="none" class="report-select-item">
         <ion-label position="stacked">Select Report</ion-label>
-        <ion-select
-          [(ngModel)]="selectedReport"
-          (ionChange)="onReportChange()"
-          interface="alert"
+        <ion-select [(ngModel)]="selectedReport" (ionChange)="onReportChange()" interface="alert"
           placeholder="Choose a report">
           <ion-select-option *ngFor="let opt of reportOptions" [value]="opt.value">
             {{ opt.label }}
@@ -83,11 +80,7 @@
         </ion-button>
       </div>
 
-      <ion-button
-        expand="block"
-        color="warning"
-        class="go-btn"
-        [disabled]="!selectedReport || isLoading"
+      <ion-button expand="block" color="warning" class="go-btn" [disabled]="!selectedReport || isLoading"
         (click)="onGoClick()">
         <ion-icon name="play" slot="start"></ion-icon>
         Go
@@ -138,7 +131,7 @@
         </thead>
         <tbody>
           <tr *ngFor="let row of reportData">
-            <td *ngFor="let col of reportColumns">{{ row[col] }}</td>
+            <td *ngFor="let col of reportColumns">{{ formatCellValue(row[col]) }}</td>
           </tr>
         </tbody>
       </table>

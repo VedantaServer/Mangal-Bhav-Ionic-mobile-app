@@ -50,6 +50,8 @@ export class AppComponent implements OnDestroy {
           page_path: event.urlAfterRedirects,
           send_to: ['G-TPZZLB33ZY', 'G-WMGSH5QEPF']
         });
+
+        this.trackPageVisit(event.urlAfterRedirects);
       });
 
   }
@@ -150,5 +152,194 @@ export class AppComponent implements OnDestroy {
     const accountValue = await this.storage.get('account');
 
     this.startGlobalUnreadPolling();
+  }
+
+
+  private lastTrackedPage: string = '';
+  private lastTrackedPageTime: number = 0;
+
+  private trackPageVisit(url: string): void {
+
+    const pageName = this.getPageName(url);
+
+    if (!pageName) {
+      return;
+    }
+
+    // Prevent accidental duplicate NavigationEnd events
+    const now = Date.now();
+
+    if (
+      this.lastTrackedPage === pageName &&
+      now - this.lastTrackedPageTime < 500
+    ) {
+      return;
+    }
+
+    this.lastTrackedPage = pageName;
+    this.lastTrackedPageTime = now;
+
+    this.storage.get('account').then((account: any) => {
+
+      const isLoggedIn = !!account?.UserID;
+
+      const params =
+        `PageName=${encodeURIComponent(pageName)}` +
+        `&IsLoggedIn=${isLoggedIn}`;
+
+      this.apinu.postUrlData(
+        'AppPageVisitCountIncrement?' + params,
+        null
+      ).subscribe({
+        error: (err: any) => {
+          console.error('Page visit tracking failed:', err);
+        }
+      });
+
+    });
+  }
+
+  private getPageName(url: string): string {
+
+    const cleanUrl = url
+      .split('?')[0]
+      .split('#')[0]
+      .replace(/^\/+|\/+$/g, '');
+
+    const pageMap: { [key: string]: string } = {
+
+      'privacypolicy': 'Privacy Policy',
+      'login': 'Login',
+      'home': 'Home',
+      'otpPage': 'OTP',
+      'tabs': 'Tabs',
+      'ChangePassword': 'Change Password',
+
+      'jajmandashboard': 'Jajman Dashboard',
+      'guest-home': 'Guest Home',
+
+      'addproduct': 'Add Product',
+      'placeorder': 'Place Order',
+
+      'user-profile': 'User Profile',
+      'location': 'Location',
+      'yajman-booking': 'Yajman Booking',
+      'booking': 'Booking',
+
+      'services': 'Services',
+      'panditservice': 'Pandit Services',
+      'book-pooja': 'Book Pooja',
+
+      'find-pandit': 'Find Pandit',
+      'open-find-pandit': 'Open Find Pandit',
+      'panditchatreport': 'Pandit Chat Report',
+
+      'adminusersignupreport': 'Admin User Signup Report',
+
+      'sendbulksupportmessage': 'Send Bulk Support Message',
+      'adminbroadcastinsert': 'Admin Broadcast Insert',
+
+      'open-community-page': 'Open Community',
+      'adminreports': 'Admin Reports',
+      'analytics': 'Analytics',
+      'adminpanchanginsert': 'Admin Panchang Insert',
+
+      'pandit-list': 'Pandit List',
+      'digital-card': 'Digital Card',
+      'india-festival': 'India Festival',
+
+      'feed': 'Feed Details',
+
+      'loggedin-home': 'Logged In Home',
+      'mangalmart': 'Mangal Mart',
+      'orderlist': 'Order List',
+      'loggedin-panditsearch': 'Logged In Pandit Search',
+
+      'top-rated': 'Top Rated',
+
+      'pending-pooja': 'Pending Pooja',
+      'Cancelled-pooja': 'Cancelled Pooja',
+      'notifications': 'Notifications',
+      'requested-pooja': 'Requested Pooja',
+
+      'today-pooja': 'Today Pooja',
+      'upcoming-pooja': 'Upcoming Pooja',
+      'completed-pooja': 'Completed Pooja',
+
+      'adminservicecinsertupdate': 'Admin Service Insert Update',
+
+      'upcoming-booking': 'Upcoming Booking',
+      'completed-booking': 'Completed Booking',
+
+      'my-mandirs': 'My Mandirs',
+      'admin-event-verification': 'Admin Event Verification',
+
+      'myfamily': 'My Family',
+      'familymandirpendingapproval': 'Family Mandir Pending Approval',
+
+      'allchats': 'All Chats',
+      'chatbox': 'Chat Box',
+      'appnotificatio': 'App Notification',
+
+      'languagechange': 'Language Change',
+      'openlanguagechange': 'Open Language Change',
+
+      'openfindmandir': 'Open Find Mandir',
+
+      'admindashboard': 'Admin Dashboard',
+      'mandirinsertupdate': 'Mandir Insert Update',
+
+      'mandirfulldetails': 'Mandir Full Details',
+      'panditfulldetails': 'Pandit Full Details',
+
+      'deleteaccount': 'Delete Account',
+      'mytransaction': 'My Transaction',
+      'mandirledger': 'Mandir Ledger'
+    };
+
+    // Direct match
+    if (pageMap[cleanUrl]) {
+      return pageMap[cleanUrl];
+    }
+
+    // Handle routes with parameters
+    // Example:
+    // placeorder/123       -> Place Order
+    // feed/456             -> Feed Details
+    // digital-card/123     -> Digital Card
+    // open-find-pandit/12  -> Find Pandit Detail
+    // mandirfulldetails/5  -> Mandir Full Details
+
+    const firstPart = cleanUrl.split('/')[0];
+
+    if (firstPart === 'placeorder') {
+      return 'Place Order';
+    }
+
+    if (firstPart === 'open-find-pandit') {
+
+      const parts = cleanUrl.split('/');
+
+      if (parts.length > 1 && parts[1]) {
+        return 'Find Pandit Detail';
+      }
+
+      return 'Open Find Pandit';
+    }
+
+    if (firstPart === 'digital-card') {
+      return 'Digital Card';
+    }
+
+    if (firstPart === 'feed') {
+      return 'Feed Details';
+    }
+
+    if (firstPart === 'mandirfulldetails') {
+      return 'Mandir Full Details';
+    }
+
+    // Unknown route
+    return '';
   }
 }

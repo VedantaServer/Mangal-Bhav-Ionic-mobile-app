@@ -1,11 +1,13 @@
 import { CommonModule } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, NgZone, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IonicModule, NavController, ToastController } from '@ionic/angular';
 import { Storage } from '@ionic/storage-angular';
 import { ActivatedRoute } from '@angular/router';
+import { forkJoin } from 'rxjs';
 import { Api, ApiNU } from 'src/providers';
 declare const fbq: any;
+
 export interface ProductOrder {
   OrderID?: number;
   OrderNo: string;
@@ -27,8 +29,8 @@ export interface ProductOrder {
   City: string;
   State: string;
   Pincode: string;
-  PaymentMethod: string;
-  PaymentStatus: string;
+  PaymentMethod: string;   // 'COD' | 'ONLINE'
+  PaymentStatus: string;   // 'PENDING' | 'PAID'
   OrderStatus: string;
   OrderRemarks: string;
   ExpectedDeliveryDate: Date;
@@ -64,6 +66,7 @@ export class MangalMartPlaceOrderComponent implements OnInit {
   orderPlaced = false;
   placedOrderNo = '';
   placedOrderId = 0;
+  placedPaymentId = '';
 
   constructor(
     public routerCtrl: NavController,
@@ -72,6 +75,7 @@ export class MangalMartPlaceOrderComponent implements OnInit {
     private route: ActivatedRoute,
     private toastCtrl: ToastController,
     private storage: Storage,
+    private zone: NgZone,
   ) { }
 
   async ngOnInit() {
@@ -195,21 +199,42 @@ export class MangalMartPlaceOrderComponent implements OnInit {
     this.recalculateTotals();
   }
 
+  // ── PAYMENT METHOD ───────────────────────────────────────
+
+  selectPaymentMethod(method: 'COD' | 'ONLINE') {
+    if (this.isPlacingOrder) return; // don't allow switching mid-payment
+    this.Order.PaymentMethod = method;
+  }
+
   // ── PRICING ──────────────────────────────────────────────
 
   recalculateTotals() {
     if (!this.Product) return;
 
-    const unitPrice = this.Product.SellingPrice || 0;
-    const mrp = this.Product.MRP || unitPrice;
+    const mrp = Number(this.Product.MRP) || 0;
+    const sellingPrice = Number(this.Product.SellingPrice) || 0;
+    const qty = Number(this.quantity) || 1;
 
-    this.Order.Quantity = this.quantity;
-    this.Order.UnitPrice = unitPrice;
-    this.Order.SubTotal = +(unitPrice * this.quantity).toFixed(2);
-    this.Order.ShippingCharge = this.Order.SubTotal >= this.FREE_SHIPPING_THRESHOLD ? 0 : this.FLAT_SHIPPING_CHARGE;
-    this.Order.Discount = +((mrp - unitPrice) * this.quantity).toFixed(2);
+    this.Order.Quantity = qty;
+    this.Order.UnitPrice = sellingPrice;
+    this.Order.SubTotal = +(mrp * qty).toFixed(2);
+    this.Order.Discount = +((mrp - sellingPrice) * qty).toFixed(2);
+
+    const sellingTotal = sellingPrice * qty;
+
+    this.Order.ShippingCharge =
+      sellingTotal >= this.FREE_SHIPPING_THRESHOLD
+        ? 0
+        : this.FLAT_SHIPPING_CHARGE;
+
     this.Order.TaxAmount = 0;
-    this.Order.GrandTotal = +(this.Order.SubTotal + this.Order.ShippingCharge + this.Order.TaxAmount).toFixed(2);
+
+    this.Order.GrandTotal = +(
+      this.Order.SubTotal -
+      this.Order.Discount +
+      this.Order.ShippingCharge +
+      this.Order.TaxAmount
+    ).toFixed(2);
   }
 
   // ── ORDER NUMBER ─────────────────────────────────────────
@@ -246,6 +271,8 @@ export class MangalMartPlaceOrderComponent implements OnInit {
   // ── SUBMIT ───────────────────────────────────────────────
 
   async submitOrder() {
+    if (this.isPlacingOrder) return;
+
     const validationError = this.validate();
     if (validationError) {
       return this.showToast(validationError, 'warning');
@@ -254,7 +281,6 @@ export class MangalMartPlaceOrderComponent implements OnInit {
     this.isPlacingOrder = true;
 
     if (this.isLoggedIn && this.Order.UserID > 0) {
-      // Already logged in → skip account creation, go straight to order
       this.finalizeOrder();
     } else {
       this.registerGuestThenOrder();
@@ -268,7 +294,6 @@ export class MangalMartPlaceOrderComponent implements OnInit {
     this.apinu.postUrlData(`UsersNUSelectByQuery?Query=LoginID=${mobile}`, null).subscribe({
       next: (res: any) => {
         if (res?.UserList?.length > 0) {
-          // Number already registered — log them in instead of creating a duplicate
           this.loginAndFinalize(mobile);
         } else {
           this.createGuestUser(mobile);
@@ -363,39 +388,219 @@ export class MangalMartPlaceOrderComponent implements OnInit {
     });
   }
 
-
   ionViewDidEnter() {
     if (typeof fbq === 'function') {
       fbq('track', 'Lead');
     }
   }
 
-
+  // ── FINALIZE: route to COD or Razorpay ───────────────────
 
   private finalizeOrder() {
     this.Order.OrderNo = this.generateOrderNo();
     this.Order.DateAdded = new Date();
     this.Order.DateModified = new Date();
-    this.Order.PaymentStatus = 'PENDING';
-    this.Order.OrderStatus = 'PENDING';
 
-    this.apinu.postUrlData('ProductOrderInsert', this.Order).subscribe({
-      next: (res: any) => {
-        this.isPlacingOrder = false;
-        this.orderPlaced = true;
-        this.placedOrderId = res?.OrderID ?? 0;
-        this.placedOrderNo = this.Order.OrderNo;
-        this.showToast('Order placed successfully 🙏', 'success');
+    if (this.Order.PaymentMethod === 'ONLINE') {
+      // Order is inserted only AFTER payment is verified (same as booking page)
+      this.startOnlinePayment();
+    } else {
+      this.Order.PaymentStatus = 'PENDING';
+      this.Order.OrderStatus = 'PENDING';
+      this.insertOrder();
+    }
+  }
+
+  // ── RAZORPAY ─────────────────────────────────────────────
+
+  private startOnlinePayment() {
+    const amountPaise = Math.round(Number(this.Order.GrandTotal) * 100);
+
+    if (!amountPaise || amountPaise <= 0) {
+      this.isPlacingOrder = false;
+      this.showToast('Invalid order amount.', 'danger');
+      return;
+    }
+
+    if (typeof (window as any).Razorpay !== 'function') {
+      this.isPlacingOrder = false;
+      this.showToast('Payment gateway is not available. Please choose Cash on Delivery.', 'danger');
+      return;
+    }
+
+    forkJoin({
+      orderRes: this.apinu.postUrlData(`getRazorPayUniqueOrderID?amount=${amountPaise}`, null),
+      keyRes: this.apinu.postUrlData(
+        `MasterDataSelectByQuery?tenantID=-1&Query=${`domain='RazorPay' and identifier='publictoken'`}`,
+        null
+      )
+    }).subscribe({
+      next: ({ orderRes, keyRes }: any) => {
+        const rzpOrderId = orderRes?.orderID;
+        const key = keyRes?.MasterDataList?.[0]?.Description;
+
+        if (!rzpOrderId || !key) {
+          this.isPlacingOrder = false;
+          this.showToast('Unable to start payment. Please try again.', 'danger');
+          return;
+        }
+
+        this.openRazorpay(key, rzpOrderId, amountPaise);
       },
       error: () => {
         this.isPlacingOrder = false;
-        this.showToast('Something went wrong placing your order. Please try again.', 'danger');
+        this.showToast('Unable to start payment. Please try again.', 'danger');
       }
     });
   }
 
+  private openRazorpay(key: string, rzpOrderId: string, amountPaise: number) {
+    const options: any = {
+      key,
+      amount: amountPaise,
+      currency: 'INR',
+      name: 'Mangal Bhav',
+      description: `Mangal Mart – ${this.Product?.ProductName || 'Order'} (${this.Order.OrderNo})`,
+      image: 'https://app.mangalbhav.com/assets/mangalbhavlogo1.jpeg',
+      order_id: rzpOrderId,
+      webview_intent: true,
+
+      // Razorpay callbacks run outside Angular's zone → wrap in zone.run
+      // so the success screen / button state actually re-render.
+      handler: (response: any) => {
+        this.zone.run(() => this.verifyAndPlaceOrder(response));
+      },
+
+      prefill: {
+        name: this.Order.CustomerName,
+        contact: this.Order.MobileNumber,
+        email: this.Order.Email || ''
+      },
+      notes: {
+        orderNo: this.Order.OrderNo,
+        product: this.Product?.ProductName || '',
+        quantity: String(this.Order.Quantity)
+      },
+      theme: { color: '#FF9500' },
+      modal: {
+        ondismiss: () => {
+          this.zone.run(() => {
+            if (this.orderPlaced) return;
+            this.isPlacingOrder = false;
+            this.showToast('Payment cancelled. Your order was not placed.', 'warning');
+          });
+        }
+      }
+    };
+
+    const rzp = new (window as any).Razorpay(options);
+
+    rzp.on('payment.failed', (resp: any) => {
+      this.zone.run(() => {
+        this.isPlacingOrder = false;
+        this.showToast(resp?.error?.description || 'Payment failed. Please try again.', 'danger');
+      });
+    });
+
+    rzp.open();
+  }
+
+  private verifyAndPlaceOrder(response: any) {
+    const paymentId = response.razorpay_payment_id;
+    const rzpOrderId = response.razorpay_order_id;
+    const signature = response.razorpay_signature;
+
+    this.apinu.postUrlData(
+      `verifyRazorPayPayment?paymentId=${paymentId}&orderId=${rzpOrderId}&signature=${signature}`,
+      null
+    ).subscribe({
+      next: (verifyRes: any) => {
+        if (verifyRes?.success) {
+          this.Order.PaymentStatus = 'PAID';
+          this.Order.OrderStatus = 'PENDING'; // still needs dispatch; change to 'CONFIRMED' if your admin flow expects it
+          this.insertOrder(paymentId, rzpOrderId);
+        } else {
+          this.isPlacingOrder = false;
+          this.showToast('Payment verification failed. Your order was not placed.', 'danger');
+        }
+      },
+      error: () => {
+        this.isPlacingOrder = false;
+        this.showToast(`Verification error. Please contact support with Payment ID: ${paymentId}`, 'danger');
+      }
+    });
+  }
+
+  // ── INSERT ORDER (shared by COD + ONLINE) ────────────────
+
+  private insertOrder(paymentId?: string, rzpOrderId?: string) {
+    this.apinu.postUrlData('ProductOrderInsert', this.Order).subscribe({
+      next: (res: any) => {
+        const orderId = res?.OrderID ?? 0;
+
+        if (paymentId) {
+          if (!orderId || orderId <= 0) {
+            this.isPlacingOrder = false;
+            this.showToast(`Payment received but order could not be saved. Please contact support with Payment ID: ${paymentId}`, 'danger');
+            return;
+          }
+          this.insertTransaction(orderId, paymentId, rzpOrderId || '');
+        }
+
+        this.onOrderSuccess(orderId, paymentId);
+      },
+      error: () => {
+        this.isPlacingOrder = false;
+        if (paymentId) {
+          this.showToast(`Payment received but order could not be saved. Please contact support with Payment ID: ${paymentId}`, 'danger');
+        } else {
+          this.showToast('Something went wrong placing your order. Please try again.', 'danger');
+        }
+      }
+    });
+  }
+
+  /** Same MandirTransactions table the booking page uses */
+  private insertTransaction(orderId: number, paymentId: string, rzpOrderId: string) {
+    const txn = {
+      TenantID: 1,
+      MandirID: 0,
+      UserID: orderId,                      // mirrors booking page (stores ref ID here)
+      TransactionType: 'MangalMart',
+      ServiceName: this.Product?.ProductName || '',
+      DonorName: this.Order.CustomerName,
+      Phone: this.Order.MobileNumber,
+      Amount: String(this.Order.GrandTotal),
+      PaymentMode: 'Razorpay',
+      OrderID: rzpOrderId,
+      UniqueReferenceNo: paymentId,
+      PaymentStatus: 'Success',
+      PaymentGatewayResponse: '',
+      Remarks: `Mangal Mart order ${this.Order.OrderNo} (OrderID: ${orderId})`,
+      DateAdded: new Date(),
+      DateModified: new Date(),
+      UpdatedByUser: this.Order.CustomerName,
+    };
+
+    // Order is already saved — a failure here shouldn't undo the success screen
+    this.apinu.postUrlData('MandirTransactionsInsert', txn).subscribe({
+      error: (err: any) => console.error('MandirTransactionsInsert failed for order', orderId, err)
+    });
+  }
+
+  private onOrderSuccess(orderId: number, paymentId?: string) {
+    this.isPlacingOrder = false;
+    this.orderPlaced = true;
+    this.placedOrderId = orderId;
+    this.placedOrderNo = this.Order.OrderNo;
+    this.placedPaymentId = paymentId || '';
+    this.showToast(
+      paymentId ? 'Payment successful, order placed 🙏' : 'Order placed successfully 🙏',
+      'success'
+    );
+  }
+
   goBackToMart() {
-    // Redirect to default route now that the user is logged in
     this.routerCtrl.navigateRoot('/tabs/tab1');
   }
 

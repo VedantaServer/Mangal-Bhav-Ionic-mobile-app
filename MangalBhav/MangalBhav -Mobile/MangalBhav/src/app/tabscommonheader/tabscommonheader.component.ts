@@ -34,7 +34,7 @@ export class TabscommonheaderComponent implements OnInit {
     en: {
       appTitle: '🕉️ Mangal Bhav',
       logoTitle: 'Mangal.Bhav',
-      logoSub: '✦ Peace·Prosperity·Protection ✦',
+      logoSub: '✦Peace·Prosperity·Protection✦',
 
       greetingTitle: 'Namaste 🙏, ',
       greetingSubtitle: 'Ready for today’s seva?',
@@ -280,9 +280,11 @@ export class TabscommonheaderComponent implements OnInit {
 
 
   async openWhatsApp() {
-    await Browser.open({
-      url: 'https://wa.me/918796917944?text=' + encodeURIComponent('Need help')
-    });
+
+    this.routerCtrl.navigateForward('/mangalmart');
+    // await Browser.open({
+    //   url: 'https://wa.me/918796917944?text=' + encodeURIComponent('Need help')
+    // });
   }
 
 
