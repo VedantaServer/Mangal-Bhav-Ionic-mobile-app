@@ -1652,3 +1652,156 @@ ion-tab-bar.mb-tab-bar::part(native) {
   color: #E07B00;
   flex-shrink: 0;
 }
+
+
+/* ============================================================
+   ADD TO find-pandit.component.scss
+   ============================================================ */
+.card-footer {
+  gap: 8px;
+}
+
+.card-cta-btn--outline {
+  background: transparent !important;
+  border: 1.5px solid #E07B00 !important;
+  color: #E07B00 !important;
+}
+
+.card-book-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: linear-gradient(135deg, #FF9500, #E07B00);
+  color: #fff;
+  ion-icon { font-size: 15px; }
+}
+
+.qb-pandit-name {
+  font-weight: 700;
+  color: #7A4D00;
+  margin: 4px 0 12px;
+}
+
+.qb-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.qb-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid #f3d9b1;
+  background: #fffaf2;
+  text-align: left;
+
+  &:disabled { opacity: .5; }
+}
+
+.qb-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.qb-info { flex: 1; min-width: 0; }
+
+.qb-name {
+  margin: 0;
+  font-weight: 700;
+  font-size: 14px;
+  color: #3d2600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.qb-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #8a6a3a;
+}
+
+.qb-cta {
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: #FF9500;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ============================================================
+   ADD TO book-pooja.component.scss
+   ============================================================ */
+.quick-date-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  -webkit-overflow-scrolling: touch;
+  &::-webkit-scrollbar { display: none; }
+}
+
+.quick-date-chip {
+  flex-shrink: 0;
+  padding: 8px 14px;
+  border-radius: 20px;
+  border: 1.5px solid #f3d9b1;
+  background: #fffaf2;
+  color: #7A4D00;
+  font-size: 13px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &--active {
+    background: #FF9500;
+    border-color: #FF9500;
+    color: #fff;
+  }
+
+  &--more { border-style: dashed; }
+}
+
+.date-picker-wrap { margin-top: 10px; }
+
+.donor-compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fffaf2;
+  border: 1px solid #f3d9b1;
+}
+
+.donor-compact-name {
+  margin: 0;
+  font-weight: 700;
+  color: #3d2600;
+}
+
+.donor-compact-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #8a6a3a;
+}
+
+.donor-edit-btn {
+  background: transparent;
+  color: #E07B00;
+  font-weight: 700;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}

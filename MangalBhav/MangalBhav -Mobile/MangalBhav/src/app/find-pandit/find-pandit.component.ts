@@ -91,6 +91,12 @@ export class FindPanditComponent implements OnInit, OnDestroy {
   /** Whether a like/unlike API call is currently in-flight (prevents double-tap). */
   isTogglingLike = false;
 
+  // ─── QUICK BOOK (book straight from the card) ───────────────────────────
+  isQuickBookOpen = false;
+  quickBookPandit: any = null;
+  quickBookServices: any[] = [];
+  isLoadingQuickBook = false;
+
   labels = {
     en: {
       verifiedTrusted: 'Verified & Trusted',
@@ -112,7 +118,7 @@ export class FindPanditComponent implements OnInit, OnDestroy {
       defaultYrsExp: '5+ yrs exp',
       defaultLang: 'Hindi',
       defaultLocation: 'India',
-      viewProfile: 'View Profile',
+      viewProfile: 'View',
       panditProfile: '🙏 Pandit Profile',
       memberSince: 'Member since',
       chat: 'Chat With Pandit Ji',
@@ -163,6 +169,9 @@ export class FindPanditComponent implements OnInit, OnDestroy {
       viewsLabel: 'Views',
       likesLabel: 'Likes',
       sharesLabel: 'Shares',
+      bookNow: 'Book Now',
+      chooseSeva: 'Choose a Seva',
+      book: 'Book',
     },
     hi: {
       viewsLabel: 'दृश्य',
@@ -187,7 +196,7 @@ export class FindPanditComponent implements OnInit, OnDestroy {
       defaultYrsExp: '5+ वर्ष अनुभव',
       defaultLang: 'हिंदी',
       defaultLocation: 'भारत',
-      viewProfile: 'प्रोफ़ाइल देखें',
+      viewProfile: 'देखें',
       panditProfile: '🙏 पंडित प्रोफ़ाइल',
       memberSince: 'सदस्य हैं',
       chat: 'पंडित जी से संवाद करे',
@@ -235,6 +244,9 @@ export class FindPanditComponent implements OnInit, OnDestroy {
       like: 'पसंद',
       liked: 'पसंद किया',
       share: 'साझा करें',
+      bookNow: 'अभी बुक करें',
+      chooseSeva: 'सेवा चुनें',
+      book: 'बुक करें',
     }
   };
   viewsCount: any;
@@ -1208,6 +1220,108 @@ export class FindPanditComponent implements OnInit, OnDestroy {
           }
         });
     }
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────
+  // QUICK BOOK — Card "Book Now" → (pick seva) → booking sheet on /book-pooja
+  // ─────────────────────────────────────────────────────────────────────────
+  openQuickBook(item: any) {
+    this.quickBookPandit = item;
+
+    // Services already fetched for this pandit earlier in the session
+    if (item._servicesLoaded) {
+      this._onQuickBookServicesReady(item.panditServices || []);
+      return;
+    }
+
+    this.quickBookServices = [];
+    this.isLoadingQuickBook = true;
+    this.isQuickBookOpen = true;
+    this.cdr.markForCheck();
+
+    this.loadServicesLite(item)
+      .then(services => {
+        item.panditServices = services;
+        item._servicesLoaded = true;
+        this._onQuickBookServicesReady(services);
+      })
+      .catch(() => {
+        this.isLoadingQuickBook = false;
+        this.quickBookServices = [];
+        this.cdr.markForCheck();
+      });
+  }
+
+  private _onQuickBookServicesReady(services: any[]) {
+    const active = services.filter(s => s.IsActive);
+    this.isLoadingQuickBook = false;
+
+    // Only one bookable seva → skip the chooser completely
+    if (active.length === 1) {
+      this.isQuickBookOpen = false;
+      this.cdr.markForCheck();
+      this.quickBookService(active[0]);
+      return;
+    }
+
+    this.quickBookServices = services;
+    this.isQuickBookOpen = true;
+    this.cdr.markForCheck();
+  }
+
+  async quickBookService(ps: any) {
+    if (!ps?.PanditServiceID || !ps.IsActive) return;
+
+    if (this.isQuickBookOpen) {
+      this.isQuickBookOpen = false;
+      this.cdr.markForCheck();
+      await new Promise(r => setTimeout(r, 250));   // let the sheet close
+    }
+
+    if (!this.userLoggedIn) {
+      await this.storage.set('pendingPanditServiceID', ps.PanditServiceID);
+      this.router.navigate(['/login']);
+      return;
+    }
+
+    // book-pooja auto-opens the booking sheet when it gets a single ?id=
+    this.router.navigateByUrl(`/book-pooja?id=${ps.PanditServiceID}`);
+  }
+
+  /**
+   * Lighter than loadServicesForPandit — only service name/price + location,
+   * no category calls. Enough for the quick-book chooser.
+   */
+  loadServicesLite(item: any): Promise<any[]> {
+    return new Promise((resolve, reject) => {
+      this.apinu.postUrlData(`PanditServicesSelectAllByProfileID?profileID=${item.user.UserID}`, null)
+        .pipe(
+          mergeMap((serviceRes: any) => {
+            const services = serviceRes?.PanditServiceList || [];
+            if (!services.length) return of([]);
+            return from(services).pipe(
+              mergeMap((ps: any) =>
+                forkJoin({
+                  serviceDetail: this.apinu.postUrlData(`ServiceSelect?serviceID=${ps.ServiceID}&tenantID=1`, null),
+                  locationDetail: this.apinu.postUrlData(`LocationSelect?locationID=${ps.LocationID}&tenantID=1`, null)
+                }).pipe(
+                  map((res: any) => ({
+                    ...ps,
+                    ServiceDetails: res.serviceDetail?.ServiceList || null,
+                    LocationDetails: res.locationDetail?.LocationList || null,
+                    Categories: []
+                  }))
+                ), CONCURRENCY),
+              toArray()
+            );
+          }),
+          takeUntil(this.destroy$)
+        )
+        .subscribe({
+          next: (list: any) => resolve(list as any[]),
+          error: (err: any) => reject(err)
+        });
+    });
   }
 
   async goToBooking(selectedService: any) {

@@ -179,8 +179,13 @@
 
             <div class="card-footer">
               <span></span>
-              <button class="card-cta-btn" (click)="openPanditModal(item); $event.stopPropagation()">
+              <button class="card-cta-btn card-cta-btn--outline" (click)="openPanditModal(item); $event.stopPropagation()">
                 {{ t.viewProfile }}
+              </button>
+              <!-- NEW: book directly from the card -->
+              <button class="card-cta-btn card-book-btn" (click)="openQuickBook(item); $event.stopPropagation()">
+                <ion-icon name="calendar-outline"></ion-icon>
+                {{ t.book }}
               </button>
               <button class="card-chat-btn" (click)="chatWithPandit(item); $event.stopPropagation()">
                 <ion-icon name="chatbubble-ellipses-outline"></ion-icon>
@@ -215,6 +220,55 @@
 </app-common-bottom-tabs> -->
 
 
+
+<!-- ═══ QUICK BOOK — choose seva (only shown when pandit has 2+ sevas) ═══ -->
+<ion-modal [isOpen]="isQuickBookOpen" (didDismiss)="isQuickBookOpen = false" [breakpoints]="[0, 0.6, 0.9]"
+  [initialBreakpoint]="0.6">
+  <ng-template>
+    <ion-header>
+      <ion-toolbar>
+        <ion-buttons slot="start">
+          <ion-button (click)="isQuickBookOpen = false">
+            <ion-icon name="close-outline" slot="icon-only"></ion-icon>
+          </ion-button>
+        </ion-buttons>
+        <ion-title class="header-title">{{ t.chooseSeva }}</ion-title>
+      </ion-toolbar>
+    </ion-header>
+
+    <ion-content>
+      <div class="modal-wrapper">
+        <p class="qb-pandit-name" style="text-transform: capitalize;">
+          🙏 {{ quickBookPandit?.profile?.FullName || quickBookPandit?.user?.Username }}
+        </p>
+
+        <div class="pandit-loading" *ngIf="isLoadingQuickBook">
+          <ion-spinner name="crescent"></ion-spinner>
+          <p>{{ t.loadingServices }}</p>
+        </div>
+
+        <div class="qb-list" *ngIf="!isLoadingQuickBook">
+          <button class="qb-row" *ngFor="let ps of quickBookServices; trackBy: trackByServiceID"
+            [disabled]="!ps.IsActive" (click)="quickBookService(ps)">
+            <img class="qb-thumb" [src]="getCurrentImage(ps.ServiceDetails?.[0]?.Name)" (error)="onImgError($event)" />
+            <div class="qb-info">
+              <p class="qb-name">{{ getLocalizedText(ps.ServiceDetails?.[0]?.Name) }}</p>
+              <p class="qb-sub">
+                ₹ {{ ps.Price | number:'1.0-0' }}
+                <span *ngIf="ps.LocationDetails?.[0]?.City"> · {{ ps.LocationDetails?.[0]?.City }}</span>
+              </p>
+            </div>
+            <span class="qb-cta">{{ ps.IsActive ? t.book : t.unavailable }}</span>
+          </button>
+
+          <div class="pandit-empty" *ngIf="quickBookServices.length === 0">
+            <p>{{ t.noServices }}</p>
+          </div>
+        </div>
+      </div>
+    </ion-content>
+  </ng-template>
+</ion-modal>
 
 <ion-modal [isOpen]="isExploreModalOpen" (didDismiss)="isExploreModalOpen = false" [breakpoints]="[0, 0.92, 1]"
   [initialBreakpoint]="0.92">

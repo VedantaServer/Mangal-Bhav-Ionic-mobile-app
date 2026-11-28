@@ -539,12 +539,14 @@ export class BookPoojaComponent implements OnInit {
 
     this.userDetails = await this.storage.get('account');
 
-    this.userAddress = this.userDetails.Bio || '';
+    this.userAddress = this.userDetails?.Bio || '';
 
     if (this.userDetails) {
-      this.bookingDonorName = this.userDetails.FullName;
-      this.bookingDonorPhone = this.userDetails.LoginID;
+      this.bookingDonorName = this.userDetails.FullName || '';
+      this.bookingDonorPhone = this.userDetails.LoginID || '';
     }
+    // Hide the name/phone inputs when the account already has valid values
+    this.isEditingDonor = !this.isDonorValid;
 
 
     this.route.queryParams.subscribe(params => {
@@ -557,7 +559,8 @@ export class BookPoojaComponent implements OnInit {
 
 
     this.userDetails = await this.storage.get("account");
-     this.Language = this.userDetails?.Languages || 'English';
+    this.Language = this.userDetails?.Languages || 'English';
+    this.buildQuickDates();
 
     if (this.paramID > 0) {
 
@@ -709,6 +712,17 @@ export class BookPoojaComponent implements OnInit {
         this.PanditServicesList = finalList;
         this.loadAllBookingCounts();
         console.log('Final Enriched List:', this.PanditServicesList);
+
+        // Came here for ONE specific seva (from Find Pandit / profile / login
+        // redirect) → open the booking sheet directly, no extra "Book Now" tap.
+        const isSpecificSeva = this.paramID > 0 || this.paramID == -1;
+        if (isSpecificSeva && finalList?.length === 1 && finalList[0].IsActive) {
+          const key = String(finalList[0].PanditServiceID);
+          if (this.autoOpenedFor !== key) {      // ngOnInit + ionViewWillEnter both run
+            this.autoOpenedFor = key;
+            this.bookNow(finalList[0]);
+          }
+        }
       },
 
       error: (err: any) => {
@@ -721,10 +735,46 @@ export class BookPoojaComponent implements OnInit {
 
 
   bookNow(item: any) {
-    console.log(item)
     this.selectedBooking = item;
-    console.log(this.selectedBooking)
     this.isBookingModalOpen = true;
+  }
+
+  // ── ONE-TAP DATES + COMPACT DONOR DETAILS ──────────────────────────────
+  private autoOpenedFor: string | null = null;
+  isEditingDonor = false;
+  showFullCalendar = false;
+  quickDates: { label: string; value: string }[] = [];
+
+  get isDonorValid(): boolean {
+    return (this.bookingDonorName?.trim().length || 0) >= 3 &&
+      /^[0-9]{10}$/.test(this.bookingDonorPhone || '');
+  }
+
+  /** Same shape ion-datetime emits (local, no offset). 10:00 keeps the date stable after toISOString() in IST. */
+  private toLocalIso(d: Date): string {
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T10:00:00`;
+  }
+
+  buildQuickDates() {
+    const hi = this.Language === 'Hindi';
+    const days = hi ? ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    this.quickDates = [];
+    for (let i = 1; i <= 7; i++) {
+      const d = new Date();
+      d.setDate(d.getDate() + i);
+      const label = i === 1 ? (hi ? 'कल' : 'Tomorrow') : `${days[d.getDay()]} ${d.getDate()}`;
+      this.quickDates.push({ label, value: this.toLocalIso(d) });
+    }
+  }
+
+  pickQuickDate(value: string) {
+    this.BookingDate = value;
+    this.showFullCalendar = false;
+  }
+
+  isQuickDateSelected(value: string): boolean {
+    return !!this.BookingDate && String(this.BookingDate).split('T')[0] === value.split('T')[0];
   }
 
 
@@ -737,20 +787,26 @@ export class BookPoojaComponent implements OnInit {
 
 
   confirmBooking() {
+    if (this.isProcessingPayment) return;   // block double taps
+
     if (!this.BookingDate) {
       this.showToast('Please select a Pooja date 📅', 'danger');
       return;
     }
 
     if (!this.bookingDonorName?.trim() || this.bookingDonorName.trim().length < 3) {
+      this.isEditingDonor = true;
       this.showToast('Please enter your name (min 3 characters) 🙏', 'danger');
       return;
     }
 
     if (!/^[0-9]{10}$/.test(this.bookingDonorPhone)) {
+      this.isEditingDonor = true;
       this.showToast('Please enter a valid 10-digit mobile number 🙏', 'danger');
       return;
     }
+
+    this.isProcessingPayment = true;
 
     const date = this.BookingDate.split('T')[0];
     const nextDate = new Date(date);
@@ -763,14 +819,21 @@ export class BookPoojaComponent implements OnInit {
     this.apinu.postUrlData(
       `BookingsSelectByQuery?Query=PanditServiceID=${payload.panditServiceID} AND BhaktProfileID=${payload.bhaktProfileID} AND PoojaDate >= '${date}' AND PoojaDate < '${nextDateStr}'`,
       null
-    ).subscribe((res: any) => {
-      if (res.BookingList?.length > 0) {
-        this.showToast('You have already booked this service for the selected date.', 'danger');
-        return;
-      }
+    ).subscribe({
+      next: (res: any) => {
+        if (res.BookingList?.length > 0) {
+          this.isProcessingPayment = false;
+          this.showToast('You have already booked this service for the selected date.', 'danger');
+          return;
+        }
 
-      // ✅ Step 2: Go straight to payment — no booking insert yet
-      this.initiateBookingPayment(payload);
+        // ✅ Step 2: Go straight to payment — no booking insert yet
+        this.initiateBookingPayment(payload);
+      },
+      error: () => {
+        this.isProcessingPayment = false;
+        this.showToast('Something went wrong. Please try again.', 'danger');
+      }
     });
   }
 
@@ -779,9 +842,15 @@ export class BookPoojaComponent implements OnInit {
 
     this.amt = 21 + '00';
     this.apinu.postUrlData(`getRazorPayUniqueOrderID?amount=${this.amt}`, null)
-      .subscribe((res: any) => {
-        this.orderID = res.orderID;
-        this.processBookingPayment(res.orderID, payload);  // pass payload, not bookingID
+      .subscribe({
+        next: (res: any) => {
+          this.orderID = res.orderID;
+          this.processBookingPayment(res.orderID, payload);  // pass payload, not bookingID
+        },
+        error: () => {
+          this.isProcessingPayment = false;
+          this.showToast('Could not start payment. Please try again.', 'danger');
+        }
       });
   }
 
@@ -863,6 +932,7 @@ export class BookPoojaComponent implements OnInit {
                   const bookingID = bookingRes?.BookingID;
 
                   if (!bookingID || bookingID <= 0) {
+                    this.isProcessingPayment = false;
                     this.showToast('Payment received but booking insert failed ❌\nPlease contact support with Payment ID: ' + paymentId, 'danger');
                     return;
                   }
@@ -906,6 +976,11 @@ export class BookPoojaComponent implements OnInit {
               this.showToast('Verification error ❌\nBooking was NOT created. Please contact support.', 'danger');
             }
           });
+        },
+
+        // User closed Razorpay without paying → re-enable the Pay button
+        modal: {
+          ondismiss: () => { this.isProcessingPayment = false; }
         },
 
         prefill: {
